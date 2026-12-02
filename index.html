@@ -100,12 +100,12 @@
             "name": "Hippocampus",
             "applicationCategory": "DeveloperApplication",
             "operatingSystem": "Linux, macOS, Windows",
-            "description": "A finite, biologically-inspired memory storage engine. Instead of expiring data by age, it continuously weighs significance, recall, and relationships — keeping the highest-value context and gracefully forgetting the noise. Backed by SQLite, PostgreSQL, or MySQL.",
+            "description": "A finite, biologically-inspired memory storage engine. Instead of expiring data by age, it continuously weighs significance, recall, and relationships — keeping the highest-value context and gracefully forgetting the noise. Backed by SQLite, PostgreSQL, MySQL, or MariaDB.",
             "url": "https://hippocampus-demo.com/",
             "image": "https://hippocampus-demo.com/assets/og-image.png",
             "softwareHelp": "https://github.com/fastbean-au/hippocampus",
             "codeRepository": "https://github.com/fastbean-au/hippocampus",
-            "keywords": "storage engine, data retention, edge ingestion, log management, audit trail, context management, memory consolidation, cognitive architecture, bounded storage, decay algorithm, long-term storage, agent memory, MCP server, LlamaIndex, LangGraph, Python client, semantic search, hybrid search, vector search, gRPC, Go, SQLite, PostgreSQL, MySQL, OpenSearch, OpenTelemetry, Prometheus, Kubernetes, Kustomize, Docker Compose, container image, Homebrew, systemd, launchd, deb package, rpm package",
+            "keywords": "storage engine, data retention, edge ingestion, log management, audit trail, context management, memory consolidation, cognitive architecture, bounded storage, decay algorithm, long-term storage, agent memory, MCP server, LlamaIndex, LangGraph, Python client, semantic search, hybrid search, vector search, gRPC, Go, SQLite, PostgreSQL, MySQL, MariaDB, OpenSearch, OpenTelemetry, Prometheus, Kubernetes, Kustomize, Docker Compose, container image, Homebrew, systemd, launchd, deb package, rpm package",
             "publisher": { "@id": "https://hippocampus-demo.com/#org" },
             "offers": {
               "@type": "Offer",
@@ -248,10 +248,10 @@
             <article class="card">
               <h3>Durable &amp; compliance-safe</h3>
               <p>
-                Embedded or centralised, backed by SQLite, PostgreSQL, or MySQL
-                — with minimum retention floors that hold regardless of storage
-                pressure, and an optional maximum that removes anything older,
-                however often it is read, when a policy says it must go.
+                Embedded or centralised, backed by SQLite, PostgreSQL, MySQL, or
+                MariaDB — with minimum retention floors that hold regardless of
+                storage pressure, and an optional maximum that removes anything
+                older, however often it is read, when a policy says it must go.
               </p>
             </article>
             <article class="card">
@@ -337,10 +337,10 @@
               <p>
                 The same engine runs embedded on pure-Go
                 <strong>SQLite</strong> (WAL) or centralised on
-                <strong>PostgreSQL</strong> or <strong>MySQL</strong> — one
-                consolidating node alongside any number of stateless read/write
-                replicas, any of which can stand by to take over the sleep cycle
-                if the consolidator dies.
+                <strong>PostgreSQL</strong>, <strong>MySQL</strong> or
+                <strong>MariaDB</strong> — one consolidating node alongside any
+                number of stateless read/write replicas, any of which can stand
+                by to take over the sleep cycle if the consolidator dies.
               </p>
             </article>
             <article class="card">
@@ -699,8 +699,8 @@ cd hippocampus
           <h2 class="section-title">Get it</h2>
           <p class="section-lede">
             It's a single pure-Go binary — SQLite embedded for a self-contained
-            node, or PostgreSQL / MySQL for a centralised store. Install it the
-            way you already install everything else.
+            node, or PostgreSQL / MySQL / MariaDB for a centralised store.
+            Install it the way you already install everything else.
           </p>
 
           <article class="card builder-band">
@@ -880,8 +880,8 @@ sudo systemctl enable --now hippocampus</code></pre>
                 Plain Kustomize — no Helm, no extra tooling. One overlay for the
                 embedded single instance (a <code>StatefulSet</code> and its
                 volume), and one each for the centralised model (a consolidator
-                plus read replicas over shared PostgreSQL or MySQL), all pinned
-                to a release and behind a default-deny
+                plus read replicas over shared PostgreSQL, or MySQL / MariaDB),
+                all pinned to a release and behind a default-deny
                 <code>NetworkPolicy</code>.
               </p>
               <div class="codeblock-wrap">
