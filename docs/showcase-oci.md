@@ -285,6 +285,44 @@ journalctl -u hippocampus-gen-book -f
   demoing (`oci compute instance action --instance-id <id> --action STOP`) — the boot volume persists
   and the ephemeral public IP is retained across stop/start.
 
+## 8. Deploy through Octopus Deploy (optional)
+
+Octopus runs the same `showcase/deploy-*.sh` scripts; it adds a record of what went where, the
+staging order as a written process, and an approval before the deploy that costs an apex outage.
+The host needs a **Polling Tentacle**, which connects out to Octopus, so no port is opened: the
+security list stays 22, 80 and 443.
+
+1. In Octopus, create the `Production` environment, and an API key for a service account that can
+   manage machines. Give the key a short expiry: it is only needed to register.
+2. On the VM, from the checkout:
+
+   ```sh
+   OCTOPUS_API_KEY=API-... sudo -E ./showcase/install-octopus-tentacle.sh \
+     --server https://<instance>.octopus.app --name oci-showcase
+   ```
+
+   It installs Tentacle from Octopus's apt repository (amd64 and arm64), registers it with role
+   `showcase`, and starts `octopus-tentacle.service`. For an Octopus Cloud server it polls
+   `https://polling.<instance>.octopus.app` on 443. Running it again is safe: a registered Tentacle is
+   left alone unless `--reregister` is given.
+
+3. Revoke the API key.
+
+**Before the first real deploy**, prove that a deploy run by the Tentacle cannot strand containers.
+The unit keeps systemd's default `KillMode=control-group`, so restarting the Tentacle kills whatever
+is left in its cgroup. The deploy scripts unset `INVOCATION_ID` (`showcase/unit-cgroup.sh`) so that
+podman gives each conmon a scope of its own, and this checks that it does:
+
+1. Run a script step: `sudo ./showcase/deploy-servers.sh --yes config-builder`.
+2. On the host: `sudo systemctl restart octopus-tentacle`.
+3. Check that the config-builder container's conmon is still alive.
+
+Never upgrade the Tentacle while a deploy is running: the upgrade restarts the unit.
+
+To remove it: `OCTOPUS_API_KEY=API-... sudo -E ./showcase/install-octopus-tentacle.sh --server
+https://<instance>.octopus.app --uninstall`. Without a key it still removes everything on the host,
+but the machine must then be deleted in the Octopus portal.
+
 ## A lite stack on an Always Free micro
 
 The full stack above runs Postgres + OpenSearch + Keycloak + otel-lgtm + hippocampus + Caddy, twice —

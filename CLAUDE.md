@@ -141,6 +141,13 @@ sudo ./showcase/deploy-caddy.sh
 # check. After a deploy, check that every conmon is ALIVE; where it lives (the unit's cgroup or a
 # machine.slice/libpod-conmon scope) is not a fault either way.
 
+# Install (or --uninstall) an Octopus Deploy Polling Tentacle, so Octopus can run the scripts above.
+# Touches only the Tentacle - deliberately not part of install-ubuntu.sh, whose re-run bounces the
+# stack. The API key comes from $OCTOPUS_API_KEY or --api-key-file, never a flag value; a registered
+# Tentacle is left alone on a re-run. Its unit (octopus-tentacle.service) kills its whole cgroup on
+# restart, so never upgrade the Tentacle mid-deploy. See docs/showcase-oci.md section 8.
+OCTOPUS_API_KEY=API-... sudo -E ./showcase/install-octopus-tentacle.sh --server https://<instance>.octopus.app
+
 # Local preview without a container engine (serves the repo root on :8000)
 python3 -m http.server 8000
 
