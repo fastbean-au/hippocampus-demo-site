@@ -1,15 +1,67 @@
 name = "Recreate config-builder"
 cancel_queued_tasks = true
-cancel_running_tasks = true
+cancel_running_tasks = false
 default_guided_failure_mode = "EnvironmentDefault"
-description = ""
+description = "Recreate the config wizard container at the version it already runs. The cheapest deploy on the host (one container, no dependents, no apex outage), so it is the smoke test for running deploy-servers.sh through the Tentacle: it checks the container moved and that its conmon got a scope of its own rather than the octopus-tentacle unit's cgroup (TODO-4 item 215)."
 
 connectivity_policy {
-    allow_deployments_to_no_targets = true
+    allow_deployments_to_no_targets = false
 }
 
 run_retention_policy {
     type = "Default"
 }
 
-process {}
+process {
+    step "recreate-config-builder" {
+        name = "Recreate config-builder"
+        properties = {
+            Octopus.Action.TargetRoles = "showcase"
+        }
+
+        action {
+            action_type = "Octopus.Script"
+            properties = {
+                Octopus.Action.Script.ScriptSource = "Inline"
+                Octopus.Action.Script.Syntax = "Bash"
+                Octopus.Action.Script.ScriptBody = <<-EOT
+                    set -euo pipefail
+
+                    # The Tentacle runs as root; deploy-servers.sh needs root and the checkout.
+                    cd /usr/local/hippocampus-demo-site
+
+                    service_label="label=com.docker.compose.service=config-builder"
+
+                    before="$(podman ps -q --no-trunc --filter "$service_label")"
+                    [[ -n "$before" ]] || { echo "config-builder is not running" >&2; exit 1; }
+
+                    # Recreate at the version it already runs, so this moves nothing as a side
+                    # effect. --force because the script skips a container already on its image.
+                    version="$(podman inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$before")"
+                    echo "config-builder ${before:0:12} runs ${version}; recreating it at ${version}"
+
+                    ./showcase/deploy-servers.sh --force --yes --version "$version" config-builder
+
+                    after="$(podman ps -q --no-trunc --filter "$service_label")"
+                    [[ -n "$after" && "$after" != "$before" ]] ||
+                        { echo "config-builder was not recreated (before ${before:0:12}, after ${after:0:12})" >&2; exit 1; }
+
+                    conmon="$(podman inspect -f '{{.State.ConmonPid}}' "$after")"
+                    kill -0 "$conmon" || { echo "conmon ${conmon} is not alive" >&2; exit 1; }
+
+                    cgroup="$(cat "/proc/${conmon}/cgroup")"
+                    echo "config-builder ${after:0:12}: conmon ${conmon} in ${cgroup}"
+
+                    # The 2026-10-08 failure: a conmon left in the launching unit's cgroup dies when
+                    # that unit restarts. Under the Tentacle, that unit is octopus-tentacle.service.
+                    if [[ "$cgroup" == *octopus-tentacle* ]]; then
+                        echo "conmon is in the Tentacle's cgroup; restarting the Tentacle would kill it" >&2
+                        exit 1
+                    fi
+
+                    echo "OK: recreated, conmon alive and outside the Tentacle's cgroup"
+                EOT
+            }
+        }
+    }
+}
