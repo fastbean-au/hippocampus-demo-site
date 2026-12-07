@@ -313,9 +313,13 @@ The unit keeps systemd's default `KillMode=control-group`, so restarting the Ten
 is left in its cgroup. The deploy scripts unset `INVOCATION_ID` (`showcase/unit-cgroup.sh`) so that
 podman gives each conmon a scope of its own, and this checks that it does:
 
-1. Run a script step: `sudo ./showcase/deploy-servers.sh --yes config-builder`.
+1. Run the `Recreate config-builder` runbook (project `Showcase operations`, kept as Config-as-Code
+   in [`.octopus/showcase-operations`](../.octopus/showcase-operations)). It recreates config-builder
+   at the version it already runs, and fails unless the new conmon is outside the Tentacle's cgroup.
 2. On the host: `sudo systemctl restart octopus-tentacle`.
-3. Check that the config-builder container's conmon is still alive.
+3. Check that the config-builder container and its conmon are still alive.
+
+This passed on 2026-12-08.
 
 Never upgrade the Tentacle while a deploy is running: the upgrade restarts the unit.
 
