@@ -141,6 +141,12 @@ sudo ./showcase/deploy-caddy.sh
 # check. After a deploy, check that every conmon is ALIVE; where it lives (the unit's cgroup or a
 # machine.slice/libpod-conmon scope) is not a fault either way.
 
+# Say whether the next `podman compose up` would be targeted or a FULL-STACK bounce, before running
+# it: compares each container's io.podman.compose.config-hash label with the hash the compose file
+# would produce, computed with the installed podman_compose module and the unit's env file. Read-only.
+# --rev origin/main checks a pull before taking it. Exit 0 targeted, 1 full bounce, 2 cannot tell.
+sudo ./showcase/check-compose-hash.sh --rev origin/main
+
 # Install (or --uninstall) an Octopus Deploy Polling Tentacle, so Octopus can run the scripts above.
 # Touches only the Tentacle - deliberately not part of install-ubuntu.sh, whose re-run bounces the
 # stack. The API key comes from $OCTOPUS_API_KEY or --api-key-file, never a flag value; a registered
