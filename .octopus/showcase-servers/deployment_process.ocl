@@ -1,0 +1,231 @@
+step "preflight" {
+    name = "Preflight"
+    properties = {
+        Octopus.Action.TargetRoles = "showcase"
+    }
+
+    action {
+        action_type = "Octopus.Script"
+        properties = {
+            Octopus.Action.Script.ScriptBody = <<-EOT
+                set -euo pipefail
+
+                # The release number is the image version: deployment_settings.ocl takes it from
+                # this step's hippocampus package, which is never acquired (the host has no Docker,
+                # and the scripts pull their images themselves). A malformed one is refused before
+                # anything moves. ghcr also carries major.minor tags (0.57) that would pass as a
+                # version but fail deploy-servers.sh's cross-check against the image's label,
+                # mid-deploy.
+                version="$(get_octopusvariable "Octopus.Release.Number")"
+                if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+                    echo "release ${version} is not a full image version (e.g. 0.57.0)" >&2
+                    exit 1
+                fi
+
+                # The Tentacle runs as root; the scripts need root and the checkout.
+                cd /usr/local/hippocampus-demo-site
+
+                # Inline, not a repository script: bash reads a script as it runs, so one that
+                # pulled its own checkout could change under itself.
+                git fetch --quiet origin main
+
+                # podman-compose downs the WHOLE project on the next `up` when the compose file's
+                # hash differs from the running containers' (a full bounce: apex outage, book
+                # store reset). Refuse here rather than recover afterwards: exit 1 is a bounce,
+                # 2 is "cannot tell", and both stop the deployment.
+                if ! ./showcase/check-compose-hash.sh --rev origin/main; then
+                    echo "refusing: origin/main would turn this deploy into a full-stack bounce" >&2
+                    echo "(or the check could not tell); bounce deliberately, then redeploy" >&2
+                    exit 1
+                fi
+
+                git merge --ff-only --quiet origin/main
+                echo "checkout at $(git rev-parse --short HEAD); deploying ${version}"
+            EOT
+            Octopus.Action.Script.ScriptSource = "Inline"
+            Octopus.Action.Script.Syntax = "Bash"
+        }
+
+        packages "hippocampus" {
+            acquisition_location = "NotAcquired"
+            feed = "ghcr"
+            package_id = "fastbean-au/hippocampus"
+            properties = {
+                SelectionMode = "immediate"
+            }
+        }
+    }
+}
+
+step "deploy-config-builder-and-bluesky" {
+    name = "Deploy config-builder and bluesky"
+    properties = {
+        Octopus.Action.TargetRoles = "showcase"
+    }
+
+    action {
+        action_type = "Octopus.Script"
+        properties = {
+            Octopus.Action.Script.ScriptBody = <<-EOT
+                set -euo pipefail
+                cd /usr/local/hippocampus-demo-site
+
+                # A server already on the version is skipped, so a re-run resumes where a failed
+                # deployment stopped, and an older release rolls back.
+                ./showcase/deploy-servers.sh --yes \
+                    --version "$(get_octopusvariable "Octopus.Release.Number")" \
+                    config-builder bluesky
+            EOT
+            Octopus.Action.Script.ScriptSource = "Inline"
+            Octopus.Action.Script.Syntax = "Bash"
+        }
+    }
+}
+
+step "deploy-bluesky-bridges" {
+    name = "Deploy the Bluesky bridges"
+    properties = {
+        Octopus.Action.TargetRoles = "showcase"
+    }
+
+    action {
+        action_type = "Octopus.Script"
+        properties = {
+            Octopus.Action.Script.ScriptBody = <<-EOT
+                set -euo pipefail
+                cd /usr/local/hippocampus-demo-site
+
+                # deploy-generators.sh never prompts, so it takes no --yes.
+                ./showcase/deploy-generators.sh \
+                    --version "$(get_octopusvariable "Octopus.Release.Number")" \
+                    bluesky-bridge bluesky-bridge-worldnews
+            EOT
+            Octopus.Action.Script.ScriptSource = "Inline"
+            Octopus.Action.Script.Syntax = "Bash"
+        }
+    }
+}
+
+step "deploy-agent-and-observer" {
+    name = "Deploy agent, agent-flat and observer"
+    properties = {
+        Octopus.Action.TargetRoles = "showcase"
+    }
+
+    action {
+        action_type = "Octopus.Script"
+        properties = {
+            Octopus.Action.Script.ScriptBody = <<-EOT
+                set -euo pipefail
+                cd /usr/local/hippocampus-demo-site
+
+                ./showcase/deploy-servers.sh --yes \
+                    --version "$(get_octopusvariable "Octopus.Release.Number")" \
+                    agent agent-flat observer
+            EOT
+            Octopus.Action.Script.ScriptSource = "Inline"
+            Octopus.Action.Script.Syntax = "Bash"
+        }
+    }
+}
+
+step "approve-book" {
+    name = "Approve the book deploy"
+
+    action {
+        action_type = "Octopus.Manual"
+        properties = {
+            Octopus.Action.Manual.BlockConcurrentDeployments = "False"
+            Octopus.Action.Manual.Instructions = <<-EOT
+                Everything but the book server is on #{Octopus.Release.Number}.
+
+                Deploying **book** takes the showcase apex down for about a minute, and resets the
+                book store, which the book generator then takes about two hours to reload.
+
+                Proceed to deploy it now; abort to leave book on its current version (a later
+                deployment of this release skips the servers already on it and stops here again).
+            EOT
+            Octopus.Action.RunOnServer = "false"
+        }
+    }
+}
+
+step "deploy-book" {
+    name = "Deploy book"
+    properties = {
+        Octopus.Action.TargetRoles = "showcase"
+    }
+
+    action {
+        action_type = "Octopus.Script"
+        properties = {
+            Octopus.Action.Script.ScriptBody = <<-EOT
+                set -euo pipefail
+                cd /usr/local/hippocampus-demo-site
+
+                ./showcase/deploy-servers.sh --yes \
+                    --version "$(get_octopusvariable "Octopus.Release.Number")" \
+                    book
+            EOT
+            Octopus.Action.Script.ScriptSource = "Inline"
+            Octopus.Action.Script.Syntax = "Bash"
+        }
+    }
+}
+
+step "verify" {
+    name = "Verify"
+    properties = {
+        Octopus.Action.TargetRoles = "showcase"
+    }
+
+    action {
+        action_type = "Octopus.Script"
+        properties = {
+            Octopus.Action.Script.ScriptBody = <<-EOT
+                set -euo pipefail
+                cd /usr/local/hippocampus-demo-site
+
+                failed=0
+
+                # Every container's conmon must be alive and outside the Tentacle's cgroup: one
+                # left inside dies the next time octopus-tentacle.service restarts.
+                mapfile -t names < <(podman ps --format '{{.Names}}' \
+                    --filter label=io.podman.compose.project=showcase)
+
+                for name in "${names[@]}"; do
+                    conmon="$(podman inspect -f '{{.State.ConmonPid}}' "$name")"
+
+                    if ! kill -0 "$conmon" 2>/dev/null; then
+                        echo "${name}: conmon ${conmon} is not alive" >&2
+                        failed=1
+
+                        continue
+                    fi
+
+                    if grep -q octopus-tentacle "/proc/${conmon}/cgroup"; then
+                        echo "${name}: conmon ${conmon} is in the Tentacle's cgroup" >&2
+                        failed=1
+                    fi
+                done
+
+                # The watchdog's probe prints one line per problem and exits 0 regardless, so
+                # any output fails the step.
+                problems="$(python3 -I .github/watchdog/probe.py)"
+                if [[ -n "$problems" ]]; then
+                    echo "the watchdog probe reports:" >&2
+                    echo "$problems" >&2
+                    failed=1
+                fi
+
+                if [[ "$failed" -ne 0 ]]; then
+                    exit 1
+                fi
+
+                echo "OK: every conmon alive and outside the Tentacle, and the probe is clean"
+            EOT
+            Octopus.Action.Script.ScriptSource = "Inline"
+            Octopus.Action.Script.Syntax = "Bash"
+        }
+    }
+}
