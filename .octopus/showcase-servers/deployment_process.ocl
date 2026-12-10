@@ -15,9 +15,10 @@ step "preflight" {
                 # and the scripts pull their images themselves). A malformed one is refused before
                 # anything moves. ghcr also carries major.minor tags (0.57) that would pass as a
                 # version but fail deploy-servers.sh's cross-check against the image's label,
-                # mid-deploy.
+                # mid-deploy. A leading v (v0.57.0, as the git tags are written) is fine: the
+                # deploy scripts strip it.
                 version="$(get_octopusvariable "Octopus.Release.Number")"
-                if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+                if [[ ! "$version" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
                     echo "release ${version} is not a full image version (e.g. 0.57.0)" >&2
                     exit 1
                 fi
