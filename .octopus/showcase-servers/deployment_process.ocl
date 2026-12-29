@@ -42,6 +42,11 @@ step "preflight" {
 
                 git merge --ff-only --quiet origin/main
                 echo "checkout at $(git rev-parse --short HEAD); deploying ${version}"
+
+                # Grafana reads its alert rules only at startup; this has it re-read any the merge
+                # just changed, with no restart (a restart wipes Prometheus' history). It does nothing
+                # when they have not changed, and fails when the container cannot see the new files.
+                ./showcase/reload-alert-rules.sh
             EOT
             Octopus.Action.Script.ScriptSource = "Inline"
             Octopus.Action.Script.Syntax = "Bash"

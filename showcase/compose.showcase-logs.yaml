@@ -120,6 +120,11 @@ services:
     environment:
       GF_SERVER_ROOT_URL: "https://grafana.${LOGS_DOMAIN:-logs.hippocampus.example}/"
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /otel-lgtm/grafana/conf/provisioning/dashboards/custom/hippocampus.json
+      # The image gives anonymous visitors the org ADMIN role unless told otherwise. Viewer browses
+      # the dashboards; VIEWERS_CAN_EDIT keeps Explore open, and nothing a viewer edits is saved. See
+      # the combined stack's otel-lgtm service, which also sets a non-default admin password.
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_VIEWERS_CAN_EDIT: "true"
     volumes:
       - ./observability/hippocampus-dashboard.json:/otel-lgtm/grafana/conf/provisioning/dashboards/custom/hippocampus.json:ro
       - ./observability/dashboards-provider.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/custom.yaml:ro

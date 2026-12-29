@@ -132,6 +132,13 @@ sudo ./showcase/deploy-servers.sh --dry-run --version 0.40.1      # what that wo
 # Caddyfile change on a host that updates by `git pull` (see the reload caveat below).
 sudo ./showcase/deploy-caddy.sh
 
+# Have Grafana re-read the alert rules in showcase/observability/alerting/ after a pull changed them,
+# with no restart (an otel-lgtm restart wipes Prometheus' history). The directory is mounted whole, so
+# the container sees pulled files; the script proves it does, then calls Grafana's provisioning-reload
+# API with GRAFANA_ADMIN_PASSWORD from the env file. It skips the reload when the rules are unchanged
+# since the last one (--force to override). The Octopus preflight runs it after every pull.
+sudo ./showcase/reload-alert-rules.sh
+
 # Every script above (and start-generators.sh) first unsets INVOCATION_ID (showcase/unit-cgroup.sh).
 # podman keeps a container's conmon in its launcher's cgroup when that variable is set, as it is
 # under any systemd unit, and the conmon then dies with the unit: on 2026-10-08 a deploy run under
@@ -172,7 +179,7 @@ The live showcase is watched from outside by `.github/workflows/watchdog.yml` (e
 critical rules anonymously. It opens one `watchdog` issue while anything fails and closes it on
 recovery, and a separate `watchdog-warning` issue for any warning that has fired for 3+ days,
 except those listed in `.github/watchdog/accepted-warnings.txt` (rule + service + end date or
-`never`). The host's own rules (disk) live in `showcase/observability/showcase-alerting-rules.yaml`,
+`never`). The host's own rules (disk) live in `showcase/observability/alerting/showcase-alerting-rules.yaml`,
 never in `alerting-rules.yaml`, which stays a byte-for-byte copy of the hippocampus repo's. See
 [`docs/showcase.md`](docs/showcase.md#being-told-when-it-breaks).
 

@@ -6,7 +6,7 @@
 #
 # Every 15 minutes .github/watchdog/probe.py checks every host the Caddyfile serves, and every
 # critical Grafana rule (read anonymously, so the disk rules in
-# showcase/observability/showcase-alerting-rules.yaml reach here before the disk is full).
+# showcase/observability/alerting/showcase-alerting-rules.yaml reach here before the disk is full).
 # .github/watchdog/report.sh then keeps one `watchdog` issue in step with what it found: opened
 # (mentioning the repository owner, so GitHub notifies them by email and on the mobile app), commented
 # only when the list changes, and closed once everything passes.

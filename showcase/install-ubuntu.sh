@@ -47,7 +47,12 @@
 #                            BLUESKY_BRIDGE_WORLDNEWS_SECRET. There is no flag for either: they exist
 #                            so that a leak is bounded to one client, and a value passed on a command
 #                            line is how the last one escaped.
-#   --rotate-secrets         Replace ALL THREE machine-to-machine secrets with fresh random values
+#
+#                            Grafana's admin password is generated the same way and recorded as
+#                            GRAFANA_ADMIN_PASSWORD, also with no flag. The image's default is
+#                            admin/admin, which on a public host is anybody's.
+#   --rotate-secrets         Replace ALL FOUR secrets (the three machine-to-machine clients' and
+#                            Grafana's admin password) with fresh random values
 #                            instead of reusing what the host has. This is the only way to retire a
 #                            secret that still works - every other path here preserves it - so it is
 #                            what to run after one has leaked. It re-renders the realm, which means
@@ -86,6 +91,7 @@ ACME_EMAIL=""
 GEN_SECRET=""
 BLUESKY_BRIDGE_SECRET=""
 BLUESKY_BRIDGE_WORLDNEWS_SECRET=""
+GRAFANA_ADMIN_PASSWORD=""
 ROTATE_SECRETS=0
 
 die() {
@@ -244,6 +250,12 @@ resolve_secret() {
   resolve_secret BLUESKY_BRIDGE_WORLDNEWS_SECRET BLUESKY_BRIDGE_WORLDNEWS_SECRET \
     "${REALM_PLACEHOLDER_WORLDNEWS_SECRET}"
 
+# Grafana's admin password has no placeholder to refuse - the tracked files carry none - so only an
+# empty value means "mint one". Grafana applies it when it creates its database, which lives in the
+# otel-lgtm container's writable layer, so it takes effect on the next recreate of that container;
+# --rotate-secrets restarts the stack, which is one.
+resolve_secret GRAFANA_ADMIN_PASSWORD GRAFANA_ADMIN_PASSWORD ""
+
 # The gen secret is substituted verbatim into the rendered realm JSON (below), so constrain it to
 # characters that are safe both as a sed replacement and inside a JSON string - no quotes, backslash,
 # ampersand, pipe, or whitespace. This keeps the render simple and total; loosen it only alongside a
@@ -369,6 +381,9 @@ ACME_EMAIL=${ACME_EMAIL}
 GEN_SECRET=${GEN_SECRET}
 BLUESKY_BRIDGE_SECRET=${BLUESKY_BRIDGE_SECRET}
 BLUESKY_BRIDGE_WORLDNEWS_SECRET=${BLUESKY_BRIDGE_WORLDNEWS_SECRET}
+# Grafana's admin password (the otel-lgtm service's GF_SECURITY_ADMIN_PASSWORD). reload-alert-rules.sh
+# reads it from here.
+GRAFANA_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD}
 # Domain-rendered realm produced above, so the console redirect URIs match ${BASE_DOMAIN}.
 KEYCLOAK_REALM_FILE=${REALM_RELATIVE}
 # Domain-rendered dashboard produced above, so Grafana's home dashboard carries a link back to the
