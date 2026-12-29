@@ -23,6 +23,42 @@ step "preflight" {
                     exit 1
                 fi
 
+                # A release OLDER than what is running is refused unless this deployment says it is a
+                # rollback (the "Allow a downgrade" prompt, variables.ocl). On 2026-12-28 a release
+                # numbered 0.52.4 by mistake, meant to be 0.57.4, passed the check above and recreated
+                # bluesky, config-builder and both bridges on it. bluesky's store was at schema 20,
+                # which 0.52.4 refuses, so it crash-looped until a redeploy, and the host's :latest
+                # tags were left on 0.52.4 for anything recreated later. Checked before the fetch, so
+                # a refused release changes nothing at all. The newest version is taken across every
+                # running container of this release train (the servers, config-builder and the
+                # bridges; not the generators, which are tagged `main`), compared on
+                # major.minor.patch, so a pre-release of the running version is let through.
+                requested="${version#v}"
+                requested="${requested%%-*}"
+                newest=""
+                while read -r image label; do
+                    [[ "$image" =~ ^ghcr\.io/fastbean-au/hippocampus(-config-wizard|-bluesky-bridge)?: ]] || continue
+                    label="${label#v}"
+                    label="${label%%-*}"
+                    [[ "$label" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+                    newest="$(printf '%s\n' "$newest" "$label" | sed '/^$/d' | sort -V | tail -n 1)"
+                done < <(
+                    podman ps -q --filter label=io.podman.compose.project=showcase |
+                        xargs -r podman inspect \
+                            -f '{{.ImageName}} {{index .Config.Labels "org.opencontainers.image.version"}}'
+                )
+
+                if [[ -n "$newest" && "$requested" != "$newest" &&
+                    "$(printf '%s\n%s\n' "$requested" "$newest" | sort -V | head -n 1)" == "$requested" ]]; then
+                    if [[ "$(get_octopusvariable "Showcase.AllowDowngrade")" != "True" ]]; then
+                        echo "refusing: release ${version} is older than ${newest}, which is running" >&2
+                        echo "(to roll back on purpose, deploy again with \"Allow a downgrade\" ticked)" >&2
+                        exit 1
+                    fi
+
+                    echo "rolling back from ${newest} to ${version}, as this deployment allows"
+                fi
+
                 # The Tentacle runs as root; the scripts need root and the checkout.
                 cd /usr/local/hippocampus-demo-site
 
@@ -77,7 +113,8 @@ step "deploy-config-builder-and-bluesky" {
                 cd /usr/local/hippocampus-demo-site
 
                 # A server already on the version is skipped, so a re-run resumes where a failed
-                # deployment stopped, and an older release rolls back.
+                # deployment stopped, and an older release rolls back (once the preflight lets it:
+                # see "Allow a downgrade" there).
                 ./showcase/deploy-servers.sh --yes \
                     --version "$(get_octopusvariable "Octopus.Release.Number")" \
                     config-builder bluesky

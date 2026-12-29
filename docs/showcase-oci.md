@@ -323,6 +323,11 @@ This passed on 2026-12-08.
 
 Never upgrade the Tentacle while a deploy is running: the upgrade restarts the unit.
 
+The `Showcase servers` project's preflight refuses a release **older** than the version the
+showcase is running, before it touches anything. A mistyped release number is the usual cause: on
+2026-12-28 one numbered 0.52.4 (0.57.4 was meant) recreated bluesky on a build that refused its
+store. To roll back on purpose, tick **Allow a downgrade** when deploying the older release.
+
 To remove it: `OCTOPUS_API_KEY=API-... sudo -E ./showcase/install-octopus-tentacle.sh --server
 https://<instance>.octopus.app --uninstall`. Without a key it still removes everything on the host,
 but the machine must then be deleted in the Octopus portal.

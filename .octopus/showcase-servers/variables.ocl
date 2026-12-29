@@ -1,0 +1,11 @@
+variable "Showcase.AllowDowngrade" {
+    value "False" {
+        prompt {
+            description = "Tick only to roll back on purpose. Unticked, the preflight refuses a release older than the version the showcase is running, which is what a mistyped release number usually is."
+            display_settings = {
+                Octopus.ControlType = "Checkbox"
+            }
+            label = "Allow a downgrade"
+        }
+    }
+}
